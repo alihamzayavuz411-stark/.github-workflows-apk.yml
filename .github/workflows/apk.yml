@@ -1,0 +1,28 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Derle
+        run: |
+          unzip -o ./*.zip
+          npx --yes create-expo-app@latest ../app --template blank
+          cp -r App.js src ../app/
+          cd ../app
+          npx expo install llama.rn whisper.rn react-native-sherpa-onnx react-native-live-audio-stream react-native-device-info expo-sqlite expo-file-system expo-intent-launcher expo-notifications expo-audio react-native-safe-area-context buffer
+          node -e "const f=require('fs'),a=require('./app.json');Object.assign(a.expo.android??={},{package:'com.jarvis.mobil',permissions:['RECORD_AUDIO','POST_NOTIFICATIONS','com.android.alarm.permission.SET_ALARM']});f.writeFileSync('app.json',JSON.stringify(a))"
+          npx expo prebuild -p android
+          m=android/app/src/main/assets/models
+          mkdir -p $m
+          curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-tr_TR-dfki-medium.tar.bz2 | tar -xj -C $m
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+          cp app/build/outputs/apk/release/app-release.apk $GITHUB_WORKSPACE/jarvis.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: jarvis-apk, path: jarvis.apk }
