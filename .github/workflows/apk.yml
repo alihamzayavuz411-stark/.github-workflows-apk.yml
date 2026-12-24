@@ -16,7 +16,25 @@ jobs:
           cp -r App.js src ../app/
           cd ../app
           npx expo install llama.rn whisper.rn react-native-sherpa-onnx react-native-live-audio-stream react-native-device-info expo-sqlite expo-file-system expo-intent-launcher expo-notifications expo-audio react-native-safe-area-context buffer expo-asset @dr.pogodin/react-native-fs @kesha-antonov/react-native-background-downloader@^4.5.4
-          npx expo prebuild -p androids.mobil',permissions:['RECORD_AUDIO','POST_NOTIFICATIONS','com.android.alarm.permission.SET_ALARM']});f.writeFileSync('app.json
+          cat > index.js <<'EOF'
+          import { registerRootComponent } from 'expo';
+          import React from 'react';
+          import { ScrollView, Text } from 'react-native';
+          const show = (e) => () => React.createElement(ScrollView, { style: { backgroundColor: '#000', padding: 24 } },
+            React.createElement(Text, { selectable: true, style: { color: '#fff', marginTop: 48 } }, String(e && (e.stack || e.message) || e)));
+          let fail = null, update = null;
+          global.ErrorUtils.setGlobalHandler((e) => { fail = e; if (update) update(e); });
+          let App;
+          try { App = require('./App').default; } catch (e) { fail = e; }
+          function Root() {
+            const [error, setError] = React.useState(fail);
+            React.useEffect(() => { update = setError; if (fail) setError(fail); }, []);
+            return React.createElement(error ? show(error) : App);
+          }
+          registerRootComponent(Root);
+          EOF
+          node -e "const f=require('fs'),a=require('./app.json');Object.assign(a.expo.android??={},{package:'com.jarvis.mobil',permissions:['RECORD_AUDIO','POST_NOTIFICATIONS','com.android.alarm.permission.SET_ALARM']});f.writeFileSync('app.json',JSON.stringify(a))"
+          npx expo prebuild -p android
           m=android/app/src/main/assets/models
           mkdir -p $m
           curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-tr_TR-dfki-medium.tar.bz2 | tar -xj -C $m
